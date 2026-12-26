@@ -19,7 +19,7 @@ up the new login shell.
 | Bootstrap apply | `bmoi --adopt` (templates, file names, links, backups) | `bmoi` built from `~/coding/bmoi` |
 | Template data | `[data]` in `~/.config/bmoi/config.toml` | installer writes placeholders; you fill the private values |
 | AI instructions | `~/.codex/AGENTS.md`, `~/.agents/skills/`, `~/.claude/skills/` | dotfiles plus `link-claude-skills` / `setup-dotfiles` |
-| Build tool | Blood 0.0.22 plus `clang-19`, `lld-19` | release tarball in `~/.blood`, apt |
+| Build tool | Blood 0.0.22 (direct pin), plus 0.0.23 for the dev apps; `clang-19`, `lld-19` | release tarballs in `~/.blood`, apt |
 | Package record | `linux-config/txt/ubuntu/*.txt` | record only, not an install input |
 
 ## Why `--adopt` only on the first run
@@ -78,8 +78,10 @@ Or from a checkout, which is the same script:
 The installer is opinionated and single-user. It overwrites live files with the
 dotfiles copy, installs a fixed apt set, uses the Blood 0.0.22 release, and
 clones both repositories over HTTPS. Use `--dry-run` to see the plan,
-`--yes` for passwordless automation, and `--no-ai`, `--no-services`, `--no-shell`
-or `--no-dotfiles` to skip a phase.
+`--yes` for passwordless automation, `--no-ai`, `--no-services`, `--no-shell`
+or `--no-dotfiles` to skip a phase, and `--blood-apps` / `--blood-projects` to
+build the Blood CLI apps (dev tree, toolchain 0.0.23) or Kevin's own Blood
+projects.
 
 ## What the installer does, in order
 

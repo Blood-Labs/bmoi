@@ -7,6 +7,7 @@
 #
 # usage: scripts/install [--dry-run] [--yes] [--plain] [--quiet] [--json]
 #                        [--no-shell] [--no-dotfiles] [--no-ai] [--no-services]
+#                        [--blood-apps] [--blood-projects]
 #        curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install | bash
 #
 # Environment:
@@ -14,7 +15,10 @@
 #   DOTFILES_DIR   linux-config checkout (default ~/linux-config)
 #   BMOI_URL       (default https://github.com/Kevin-Mok/bmoi.git)
 #   DOTFILES_URL   (default https://github.com/Kevin-Mok/ai-cli-workflow.git)
-#   BLOOD_VERSION  (default 0.0.22)
+#   BLOOD_VERSION  (default 0.0.22, the pin the projects build with; --blood-apps
+#                  also installs 0.0.23 for the dev app tree)
+#   BLOOD_APP_SRC  Blood checkout for the apps (default ~/coding/blood)
+#   BLOOD_APP_BRANCH  branch the apps are built from (default dev)
 #   BMOI_DEST      installed binary      (default ~/.local/bin/bmoi)
 #   BLOOD_TARBALL  install from a local release tarball instead of downloading
 #   BLOOD_SHA256   expected checksum for BLOOD_TARBALL (unverified when unset)
@@ -30,7 +34,9 @@ blood_version=${BLOOD_VERSION:-0.0.22}
 bmoi_dest=${BMOI_DEST:-$HOME/.local/bin/bmoi}
 
 dry=0 yes=0 plain=${CLI_PLAIN:-0} quiet=0 json=0
-do_shell=1 do_dotfiles=1 do_ai=1 do_services=1
+do_shell=1 do_dotfiles=1 do_ai=1 do_services=1 do_blood_apps=0 do_blood_projects=0
+blood_dir=${BLOOD_APP_SRC:-$HOME/coding/blood}
+blood_branch=${BLOOD_APP_BRANCH:-dev}
 repo_arg=''
 
 usage() {
@@ -49,6 +55,10 @@ dotfiles, fish as the login shell, and the bmoi watch unit.
   --no-dotfiles   do not apply the dotfiles
   --no-ai         skip setup-dotfiles (plugins, skills, Context Mode)
   --no-services   do not enable the systemd user units
+  --blood-apps    clone the Blood dev checkout and build the Blood CLI apps
+                  with blood-cli (needs the dotfiles, ~15 min on a fresh box)
+  --blood-projects  build Kevin's own Blood projects with
+                  build-blood-projects; a project that fails does not stop the rest
   --plain         ASCII labels, no emoji
   --quiet         progress only on failure; still prints --json output
   --json          print one machine-readable result object on stdout
@@ -101,6 +111,10 @@ while [ $# -gt 0 ]; do
     --no-dotfiles) do_dotfiles=0 ;;
     --no-ai) do_ai=0 ;;
     --no-services) do_services=0 ;;
+    --blood-apps) do_blood_apps=1 ;;
+    --no-blood-apps) do_blood_apps=0 ;;
+    --blood-projects) do_blood_projects=1 ;;
+    --no-blood-projects) do_blood_projects=0 ;;
     -*) printf 'error: unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     *)
       if [ -n "$repo_arg" ]; then
@@ -255,8 +269,8 @@ record blood ok
 # -----------------------------------------------------------------------------
 
 phase '📥' 'Checkouts'
-clone_or_update() { # url dir name
-  local url=$1 dir=$2 name=$3
+clone_or_update() { # url dir name [branch]
+  local url=$1 dir=$2 name=$3 branch=${4:-}
   if [ -d "$dir/.git" ]; then
     say '✅' "$name already checked out at $dir"
     if [ "$dry" = 1 ]; then say '·' "would fast-forward $dir if it has no local changes"; return 0; fi
@@ -269,8 +283,12 @@ clone_or_update() { # url dir name
     say '·' "would git clone $url $dir"
   else
     mkdir -p "$(dirname "$dir")"
-    say '🔄' "git clone $url"
-    git clone -q --depth 1 "$url" "$dir" || fail "could not clone $url"
+    say '🔄' "git clone ${branch:+--branch $branch }$url"
+    if [ -n "$branch" ]; then
+      git clone -q --depth 1 --branch "$branch" "$url" "$dir" || fail "could not clone $url"
+    else
+      git clone -q --depth 1 "$url" "$dir" || fail "could not clone $url"
+    fi
   fi
 }
 clone_or_update "$bmoi_url" "$bmoi_dir" 'bmoi'
@@ -448,6 +466,60 @@ else
   say '·' 'user services unchanged (--no-services)'
 fi
 record services ok
+
+# -----------------------------------------------------------------------------
+
+phase '🐆' 'Blood apps'
+if [ "$do_blood_apps" = 1 ]; then
+  clone_or_update https://github.com/anomalyco/blood "$blood_dir" 'Blood apps' "$blood_branch"
+  if [ ! -d "$HOME/.blood/toolchains/v0.0.23" ]; then
+    if [ "$dry" = 1 ]; then
+      say '·' 'would install Blood toolchain 0.0.23 for the dev apps'
+    else
+      PATH="$HOME/.blood/bin:$PATH" "$HOME/.blood/bin/blood" toolchain install 0.0.23 \
+        || say '⚠️' 'could not install Blood 0.0.23; the dev apps may not build'
+    fi
+  fi
+  cli=$HOME/scripts/blood-cli
+  [ -x "$cli" ] || cli=$dotfiles_dir/scripts/executable_blood-cli
+  if [ ! -x "$cli" ]; then
+    say '⚠️' "no blood-cli at $HOME/scripts/blood-cli; apps not enabled"
+  else
+    export BLOOD_CLI_SRC=$blood_dir
+    if [ "$dry" = 1 ]; then
+      say '·' "would run $cli update --branch $blood_branch --tag $blood_branch"
+    else
+      run env PATH="$HOME/.blood/bin:$PATH" BLOOD_CLI_SRC="$blood_dir" \
+        "$cli" update --branch "$blood_branch" --tag "$blood_branch" --plain \
+        || say '⚠️' 'blood-cli update failed; run it again after fixing the build'
+    fi
+  fi
+  record blood-apps ok
+else
+  say '·' 'Blood CLI apps unchanged (--blood-apps enables them)'
+  record blood-apps skipped
+fi
+
+# -----------------------------------------------------------------------------
+
+phase '🛠️' 'Blood projects'
+if [ "$do_blood_projects" = 1 ]; then
+  proj=$HOME/scripts/build-blood-projects
+  [ -x "$proj" ] || proj=$dotfiles_dir/scripts/executable_build-blood-projects
+  if [ -x "$proj" ]; then
+    if [ "$dry" = 1 ]; then
+      say '·' "would run $proj --plain (build every Blood project)"
+    else
+      say '🔄' 'build every Blood project; failures are reported, not fatal'
+      "$proj" --plain || say '⚠️' 'some Blood projects did not build (see the list above)'
+    fi
+  else
+    say '⚠️' 'no build-blood-projects script; projects skipped'
+  fi
+else
+  say '·' 'Blood projects unchanged (--blood-projects builds them)'
+fi
+record blood-projects ok
 
 # -----------------------------------------------------------------------------
 

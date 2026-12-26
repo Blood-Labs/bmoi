@@ -45,6 +45,9 @@ curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install
 
 `scripts/install --dry-run` prints the plan. `--yes` uses passwordless sudo;
 `--no-ai`, `--no-services`, `--no-shell` and `--no-dotfiles` skip phases.
+`--blood-apps` clones the Blood dev tree and builds the Blood CLI apps with
+`blood-cli`; `--blood-projects` builds every Blood project in `~/coding` with
+`build-blood-projects`, which keeps going when one project fails.
 [docs/cli-setup.md](docs/cli-setup.md) records what the setup is and the manual
 steps that remain (sudo password once, log out for the new login shell,
 credentials).
@@ -173,7 +176,7 @@ state file from the previous build still loads.
 
 ## Build
 
-Linux, Blood 0.0.22 and clang 19:
+Linux, Blood 0.0.22 (the projects' pin) and clang 19:
 
 ```sh
 scripts/build      # installs ~/.local/bin/bmoi; BMOI_DEST overrides the path
