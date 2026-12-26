@@ -5,11 +5,12 @@
 ![Title card: bmoi keeps a dotfiles folder and your live home files in step](assets/social-preview.png)
 
 Point bmoi at one dotfiles folder and it syncs the files listed there with the
-copies in your home. It remembers the last bytes it saw for each file, so the
-side you changed wins: a live edit is copied back into the repo, a repo edit is
-written to your home, and the repo copy is backed up before it is replaced. No
-runtime helper is required, and it never asks a question: with no saved record
-it reports the difference and leaves both copies alone until you pass `--adopt`.
+copies in your home. It remembers the hash of the last live bytes it saw for
+each file, so the side you changed wins: a live edit is copied back into the
+repo, a repo edit is written to your home, and the repo copy is backed up before
+it is replaced. No runtime helper is required, and it never asks a question:
+with no saved record it reports the difference and leaves both copies alone
+until you pass `--adopt`.
 
 Blood is pre-alpha and this is a young personal tool. Keep your dotfiles in Git.
 
