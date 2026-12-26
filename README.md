@@ -1,25 +1,60 @@
 # bmoi
 
-Keeps a folder of dotfiles and the live files in your home folder in step. Written in [Blood](https://github.com/anomalyco/blood).
+**Keeps a folder of dotfiles and the live files in your home in step.** Written in [Blood](https://github.com/anomalyco/blood).
 
-It never asks a question. If you edited a live file, that edit is copied back into the dotfiles folder. If only the dotfiles copy changed, the live file is updated. Every repo file it replaces is backed up first. It does not run `chezmoi`, `git` or any other program at sync time.
+![Title card: bmoi keeps a dotfiles folder and your live home files in step](assets/social-preview.png)
+
+Point bmoi at one dotfiles folder and it syncs the files listed there with the
+copies in your home. It remembers the last bytes it saw for each file, so the
+side you changed wins: a live edit is copied back into the repo, a repo edit is
+written to your home, and the repo copy is backed up before it is replaced. No
+runtime helper is required, and it never asks a question: with no saved record
+it reports the difference and leaves both copies alone until you pass `--adopt`.
 
 Blood is pre-alpha and this is a young personal tool. Keep your dotfiles in Git.
+
+## How a run decides
+
+| What bmoi sees | What it does |
+|---|---|
+| Live bytes and mode match the repo | Nothing |
+| Bytes match but the execute bit or owner-only mode is wrong | Fixes the mode in place |
+| Live still matches its recorded hash, so the repo changed | Writes the repo version to the live file |
+| Live changed since the record (plain file or link) | Copies the live edit into the repo, after backing up the repo file |
+| Live template differs from its recorded render | Leaves it alone and reports `live file is not template source` |
+| No record for the file | Leaves the live file alone and reports it; `--adopt` replaces a regular file or template after a backup |
+| Live bytes look like a GitHub, OpenAI, Slack or AWS key, or a private key block | Keeps the live file and reports it instead of copying it into the repo |
+
+The no-record and secret rows are deliberate. Without a record, writing either
+side would overwrite an edit or invent one. `--adopt` is the explicit first-copy
+opt-in.
+
+## Tech stack and why chosen
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | Blood 0.0.22, built with clang 19 | Compiles to one native binary; the pin matches the toolchain the bootstrap installs, and the target needs no interpreter |
+| Sync list | `sync-paths`, JSON Lines exact allowlist | No globs or folder scans; an unsafe entry is refused by file and line |
+| Change detection | Per-file content hash in the state file | Tells a live edit from a repo edit without trusting timestamps or inotify history |
+| File operations | POSIX primitives through Blood's standard library | Atomic staging writes, symlinks, execute bits and a 0700 backup folder |
+| Watch | One-second stamps, a 300 ms quiet window, one locked sync | Idempotent rescans; pauses on git operations instead of fighting them |
+| Tests | Blood unit tests plus pytest end-to-end tests | Every end-to-end case gets a real binary, a throwaway home, a state folder and a `PATH` with no `chezmoi` |
+| Packaging | Bash `scripts/build` and `scripts/install` | One reproducible build path and one Ubuntu bootstrap path |
 
 ## Use
 
 ```sh
 bmoi --adopt --repo ~/linux-config    # bootstrap: adopt differing live files
-bmoi --repo ~/linux-config            # sync that folder with ~
+bmoi --repo ~/linux-config            # sync the listed files
 bmoi --repo ~/linux-config --dry-run  # show what would change
-bmoi --repo ~/linux-config ~/.bashrc  # sync one file or folder
+bmoi --repo ~/linux-config ~/.bashrc  # sync one listed file or folder
 bmoi                                  # use the repo from the config file
 ```
 
 `--adopt` is for the first run on a machine. It writes a differing live file
 even when bmoi has no saved record for it, after copying the old live file into
 the backup folder. Without it, a differing file with no record is left alone
-and reported.
+and reported. `--plain` drops the emoji from normal output.
 
 | Exit code | Meaning |
 |---|---|
@@ -28,23 +63,25 @@ and reported.
 | 2 | bad arguments |
 | 3 | finished, but some live files were left alone |
 
-State and backups are in `~/.local/state/bmoi/`.
+State and backups are in `$XDG_STATE_HOME/bmoi/` (`~/.local/state/bmoi/` when
+unset).
 
 ## Install on Ubuntu
 
 One opinionated command bootstraps a fresh Ubuntu machine with this tool and the
-`linux-config` dotfiles: apt dependencies, the Blood toolchain, a `bmoi` build,
-the bmoi config, `bmoi --adopt --repo ~/linux-config`, fish as the login shell
-and generated aliases. It overwrites live files after backing them up, so it is
-meant for a fresh machine or your own setup. `chezmoi` is not needed in the
-bootstrap path.
+default `Kevin-Mok/ai-cli-workflow` dotfiles checkout at `~/linux-config`: apt
+dependencies, the Blood 0.0.22 toolchain, a `bmoi` build, the bmoi config,
+`bmoi --adopt --repo ~/linux-config`, fish as the login shell and generated
+aliases. It overwrites live files after backing them up, so it is meant for a
+fresh machine or your own setup. `chezmoi` is not needed in the bootstrap path.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install | bash
 ```
 
 `scripts/install --dry-run` prints the plan. `--yes` uses passwordless sudo;
-`--no-ai`, `--no-services`, `--no-shell` and `--no-dotfiles` skip phases.
+`--no-ai`, `--no-services`, `--no-shell` and `--no-dotfiles` skip phases;
+`--plain`, `--quiet` and `--json` change only the reporting.
 `--blood-apps` clones the Blood dev tree and builds the Blood CLI apps with
 `blood-cli`; `--blood-projects` builds every Blood project in `~/coding` with
 `build-blood-projects`, which keeps going when one project fails.
@@ -54,8 +91,8 @@ credentials).
 
 ## Watch
 
-`bmoi watch [--repo DIR] [--plain]` keeps syncing: it scans every listed repo
-and live file every second, waits for 300 ms of quiet, then runs the same
+`bmoi watch [--repo DIR] [--plain]` keeps syncing: it scans the repo and every
+listed live file every second, waits for 300 ms of quiet, then runs the same
 locked sync. It pauses while the repo is not on `main` or while git holds a
 merge, rebase, cherry-pick or index marker; worktrees are not watched. SIGINT
 and SIGTERM stop it cleanly. `sync-paths` is reloaded when it changes, so added
@@ -171,7 +208,8 @@ state file from the previous build still loads.
 
 - Delete files, in either place.
 - Decrypt files or fetch anything.
-- Run `chezmoi`, `git` or any other program at sync time.
+- Run `chezmoi`, `git` or any external program during a sync. `bmoi watch` runs
+  `notify-send` only to report a failed sync.
 - Commit or push.
 
 ## Build
@@ -182,12 +220,16 @@ Linux, Blood 0.0.22 (the projects' pin) and clang 19:
 scripts/build      # installs ~/.local/bin/bmoi; BMOI_DEST overrides the path
 ```
 
+If your default `blood` is newer than 0.0.22, prefix the command with
+`BLOOD_TOOLCHAIN=0.0.22`; the pin refuses to build otherwise. `BLOOD_CC`
+overrides `clang-19`.
+
 ## Test
 
 ```sh
-cd src && BLOOD_CC=clang-19 blood test
-python3 -m pytest tests
-BMOI_E2E=1 python3 -m pytest tests/test_install.py   # Docker, throwaway user
+(cd src && PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN=0.0.22 BLOOD_CC=clang-19 blood test)
+PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN=0.0.22 python3 -m pytest tests
+PATH="$HOME/.blood/bin:$PATH" BLOOD_TOOLCHAIN=0.0.22 BMOI_E2E=1 python3 -m pytest tests/test_install.py   # Docker, throwaway user
 ```
 
 The end-to-end tests build the real binary, give every run a throwaway home,
@@ -200,4 +242,8 @@ state.
 
 The file-naming scheme and the idea come from chezmoi by Tom Payne, which does
 far more. bmoi is separate, shares no code with it, does not need it at runtime
-and is not affiliated with it. MIT licensed.
+and is not affiliated with it.
+
+## License
+
+[MIT](LICENSE).
