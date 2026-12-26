@@ -11,13 +11,13 @@
 #        curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install | bash
 #
 # Environment:
-#   BMOI_DIR       bmoi checkout         (default ~/coding/bmoi)
+#   BMOI_DIR       bmoi checkout         (default ~/coding/blood/bmoi)
 #   DOTFILES_DIR   linux-config checkout (default ~/linux-config)
 #   BMOI_URL       (default https://github.com/Kevin-Mok/bmoi.git)
 #   DOTFILES_URL   (default https://github.com/Kevin-Mok/ai-cli-workflow.git)
 #   BLOOD_VERSION  (default 0.0.22, the pin the projects build with; --blood-apps
 #                  also installs 0.0.23 for the dev app tree)
-#   BLOOD_APP_SRC  Blood checkout for the apps (default ~/coding/blood)
+#   BLOOD_APP_SRC  Blood checkout for the apps (default ~/coding/blood/blood-code)
 #   BLOOD_APP_BRANCH  branch the apps are built from (default dev)
 #   BMOI_DEST      installed binary      (default ~/.local/bin/bmoi)
 #   BLOOD_TARBALL  install from a local release tarball instead of downloading
@@ -26,7 +26,7 @@
 # Exit: 0 ok, 1 a step failed, 2 usage, 3 missing prerequisite, 130 interrupted.
 set -euo pipefail
 
-bmoi_dir=${BMOI_DIR:-$HOME/coding/bmoi}
+bmoi_dir=${BMOI_DIR:-$HOME/coding/blood/bmoi}
 dotfiles_dir=${DOTFILES_DIR:-$HOME/linux-config}
 bmoi_url=${BMOI_URL:-https://github.com/Kevin-Mok/bmoi.git}
 dotfiles_url=${DOTFILES_URL:-https://github.com/Kevin-Mok/ai-cli-workflow.git}
@@ -35,7 +35,7 @@ bmoi_dest=${BMOI_DEST:-$HOME/.local/bin/bmoi}
 
 dry=0 yes=0 plain=${CLI_PLAIN:-0} quiet=0 json=0
 do_shell=1 do_dotfiles=1 do_ai=1 do_services=1 do_blood_apps=0 do_blood_projects=0
-blood_dir=${BLOOD_APP_SRC:-$HOME/coding/blood}
+blood_dir=${BLOOD_APP_SRC:-$HOME/coding/blood/blood-code}
 blood_branch=${BLOOD_APP_BRANCH:-dev}
 repo_arg=''
 
@@ -70,7 +70,7 @@ Examples:
   install ~/linux-config                    apply a local checkout
 
 Environment: BMOI_DIR, DOTFILES_DIR, BMOI_URL, DOTFILES_URL, BLOOD_VERSION,
-BMOI_DEST, BLOOD_TARBALL, BLOOD_SHA256. Defaults: ~/coding/bmoi, ~/linux-config,
+BMOI_DEST, BLOOD_TARBALL, BLOOD_SHA256. Defaults: ~/coding/blood/bmoi, ~/linux-config,
 upstream HTTPS clones. BLOOD_TARBALL lets an offline or cached install skip the
 release download; give BLOOD_SHA256 with it or the tarball is not verified.
 

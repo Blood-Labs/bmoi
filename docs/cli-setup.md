@@ -16,7 +16,7 @@ up the new login shell.
 | Aliases | fish abbreviations in `~/.config/fish/key_abbr.fish` | `sync-shortcuts` from `~/aliases/key_*` |
 | Script paths | `~/scripts`, `~/scripts/colors`, `~/.local/bin` on `PATH` | `config.fish` exports, bmoi maps `scripts/` to `~/scripts` |
 | Dotfile source | `~/linux-config` (Git: `Kevin-Mok/ai-cli-workflow`) | git clone |
-| Bootstrap apply | `bmoi --adopt` (templates, file names, links, backups) | `bmoi` built from `~/coding/bmoi` |
+| Bootstrap apply | `bmoi --adopt` (templates, file names, links, backups) | `bmoi` built from `~/coding/blood/bmoi` |
 | Template data | `[data]` in `~/.config/bmoi/config.toml` | installer writes placeholders; you fill the private values |
 | AI instructions | `~/.codex/AGENTS.md`, `~/.agents/skills/`, `~/.claude/skills/` | dotfiles plus `link-claude-skills` / `setup-dotfiles` |
 | Build tool | Blood 0.0.22 (direct pin), plus 0.0.23 for the dev apps; `clang-19`, `lld-19` | release tarballs in `~/.blood`, apt |
@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/Kevin-Mok/bmoi/main/scripts/install
 Or from a checkout, which is the same script:
 
 ```sh
-~/coding/bmoi/scripts/install
+~/coding/blood/bmoi/scripts/install
 ```
 
 The installer is opinionated and single-user. It overwrites live files with the
@@ -92,9 +92,9 @@ projects.
 3. Blood 0.0.22: download, verify against the release `SHA256SUMS.txt`, install
    to `~/.blood/toolchains/v0.0.22`, link `~/.blood/bin`. Set `BLOOD_TARBALL`
    (and `BLOOD_SHA256`) to install from a cached or offline tarball instead.
-4. Checkouts: `~/coding/bmoi` and `~/linux-config`, shallow clone on first run,
+4. Checkouts: `~/coding/blood/bmoi` and `~/linux-config`, shallow clone on first run,
    fast-forward only when the checkout is clean.
-5. Build: `~/coding/bmoi/scripts/build` installs `~/.local/bin/bmoi`.
+5. Build: `~/coding/blood/bmoi/scripts/build` installs `~/.local/bin/bmoi`.
 6. Dotfiles: write `~/.config/bmoi/config.toml` if missing (repo path, GUI
    detected, placeholder mail and calendar data), then `bmoi --adopt` on a
    machine with no state file, and a normal `bmoi` run afterwards.
